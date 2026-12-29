@@ -1,0 +1,383 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  username          String              @unique
+  passwordHash      String
+  role              String              @default("CODER") // "CODER" | "CLIENT" | "ADMIN"
+  createdAt         DateTime            @default(now())
+  profile           Profile?
+  postedGigs        Gig[]               @relation("ClientGigs")
+  proposals         GigProposal[]       @relation("CoderProposals")
+  bookmarks         Bookmark[]          @relation("ClientBookmarks")
+  reviewsGiven      Review[]            @relation("AuthorReviews")
+  conversationsA    Conversation[]      @relation("ParticipantA")
+  conversationsB    Conversation[]      @relation("ParticipantB")
+  messagesSent      Message[]           @relation("MessageSender")
+  clientContracts   Contract[]          @relation("ContractClient")
+  coderContracts    Contract[]          @relation("ContractCoder")
+  notifications     Notification[]
+  savedSearches     SavedSearch[]
+  endorsementsGiven SkillEndorsement[]  @relation("EndorserUser")
+  apiKeys           ApiKey[]
+  auditLogs         AuditLog[]
+  webhooks          WebhookEndpoint[]
+  disputesOpened    Dispute[]           @relation("DisputeAuthor")
+  orgMemberships    OrgMember[]
+  payoutMethods     PayoutMethod[]
+  payoutRequests    PayoutRequest[]
+  pipelineEntries   PipelineCandidate[] @relation("PipelineClient")
+}
+
+model Profile {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName          String
+  headline          String
+  bio               String
+  location          String              @default("Remote")
+  hourlyRate        Int                 @default(60)
+  yearsExperience   Int                 @default(2)
+  weeklyHours       Int                 @default(30)
+  engagementTypes   String              @default("Contract,Freelance")
+  availability      String              @default("AVAILABLE")
+  verified          Boolean             @default(false)
+  profileViews      Int                 @default(0)
+  githubUrl         String?
+  websiteUrl        String?
+  updatedAt         DateTime            @updatedAt
+  skills            Skill[]
+  projects          Project[]
+  inquiries         HireInquiry[]
+  reviews           Review[]
+  bookmarkedBy      Bookmark[]
+  availabilitySlots AvailabilitySlot[]
+  experiences       Experience[]
+  inPipelines       PipelineCandidate[] @relation("PipelineCoder")
+}
+
+model Experience {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  company   String
+  roleTitle String
+  period    String
+  summary   String
+  isCurrent Boolean @default(false)
+}
+
+model AvailabilitySlot {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  dayOfWeek String
+  startTime String
+  endTime   String
+  timezone  String  @default("UTC+3")
+}
+
+model Skill {
+  id           String             @id @default(cuid())
+  profileId    String
+  profile      Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String
+  category     String             @default("Language")
+  proficiency  Int                @default(80)
+  years        Int                @default(1)
+  endorsements SkillEndorsement[]
+}
+
+model SkillEndorsement {
+  id         String   @id @default(cuid())
+  skillId    String
+  skill      Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  endorserId String
+  endorser   User     @relation("EndorserUser", fields: [endorserId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([skillId, endorserId])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title       String
+  tagline     String
+  description String
+  caseStudy   String?
+  imageUrl    String?
+  techStack   String
+  liveUrl     String?
+  repoUrl     String?
+  featured    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model HireInquiry {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  clientName  String
+  clientEmail String
+  company     String?
+  budget      String
+  message     String
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+}
+
+model Gig {
+  id           String        @id @default(cuid())
+  clientId     String
+  client       User          @relation("ClientGigs", fields: [clientId], references: [id], onDelete: Cascade)
+  title        String
+  company      String?
+  description  String
+  techRequired String
+  budgetType   String        @default("FIXED")
+  budgetMin    Int
+  budgetMax    Int
+  timeline     String        @default("2-4 weeks")
+  remote       Boolean       @default(true)
+  status       String        @default("OPEN")
+  createdAt    DateTime      @default(now())
+  proposals    GigProposal[]
+}
+
+model GigProposal {
+  id            String   @id @default(cuid())
+  gigId         String
+  gig           Gig      @relation(fields: [gigId], references: [id], onDelete: Cascade)
+  coderId       String
+  coder         User     @relation("CoderProposals", fields: [coderId], references: [id], onDelete: Cascade)
+  proposedRate  Int
+  estimatedTime String
+  coverLetter   String
+  status        String   @default("SUBMITTED")
+  createdAt     DateTime @default(now())
+
+  @@unique([gigId, coderId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation("AuthorReviews", fields: [authorId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    User     @relation("ClientBookmarks", fields: [clientId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([clientId, profileId])
+}
+
+model Conversation {
+  id             String    @id @default(cuid())
+  participantAId String
+  participantA   User      @relation("ParticipantA", fields: [participantAId], references: [id], onDelete: Cascade)
+  participantBId String
+  participantB   User      @relation("ParticipantB", fields: [participantBId], references: [id], onDelete: Cascade)
+  subject        String    @default("Project Discussion")
+  updatedAt      DateTime  @updatedAt
+  messages       Message[]
+
+  @@unique([participantAId, participantBId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  read           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+}
+
+model Contract {
+  id          String      @id @default(cuid())
+  clientId    String
+  client      User        @relation("ContractClient", fields: [clientId], references: [id], onDelete: Cascade)
+  coderId     String
+  coder       User        @relation("ContractCoder", fields: [coderId], references: [id], onDelete: Cascade)
+  title       String
+  summary     String
+  totalAmount Int
+  currency    String      @default("USD")
+  status      String      @default("ACTIVE")
+  createdAt   DateTime    @default(now())
+  milestones  Milestone[]
+  disputes    Dispute[]
+}
+
+model Milestone {
+  id          String   @id @default(cuid())
+  contractId  String
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  amount      Int
+  dueDate     String?
+  status      String   @default("PENDING")
+  order       Int      @default(1)
+}
+
+model Dispute {
+  id         String   @id @default(cuid())
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation("DisputeAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String
+  status     String   @default("OPEN")
+  resolution String?
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SavedSearch {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        String
+  query        String   @default("")
+  availability String   @default("ALL")
+  maxRate      Int      @default(0)
+  verifiedOnly Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  target    String
+  metadata  String?
+  createdAt DateTime @default(now())
+}
+
+model WebhookEndpoint {
+  id         String            @id @default(cuid())
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url        String
+  events     String
+  secret     String
+  active     Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id           String          @id @default(cuid())
+  endpointId   String
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  statusCode   Int?
+  success      Boolean         @default(false)
+  responseBody String?
+  createdAt    DateTime        @default(now())
+}
+
+model Organization {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  website     String?
+  description String?
+  createdAt   DateTime    @default(now())
+  members     OrgMember[]
+}
+
+model OrgMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("RECRUITER")
+  joinedAt       DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+}
+
+model PayoutMethod {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // "BANK_TRANSFER" | "MPESA" | "PAYPAL" | "USDC"
+  label     String
+  details   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model PayoutRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  methodId  String
+  amount    Int
+  currency  String   @default("USD")
+  status    String   @default("PENDING") // "PENDING" | "PROCESSING" | "COMPLETED"
+  createdAt DateTime @default(now())
+}
+
+model PipelineCandidate {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    User     @relation("PipelineClient", fields: [clientId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   Profile  @relation("PipelineCoder", fields: [profileId], references: [id], onDelete: Cascade)
+  stage     String   @default("SOURCED") // "SOURCED" | "INTERVIEWING" | "OFFER_SENT" | "HIRED"
+  notes     String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, profileId])
+}
